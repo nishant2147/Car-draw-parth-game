@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class LevelManager : MonoBehaviour
@@ -5,6 +6,8 @@ public class LevelManager : MonoBehaviour
     public GameObject[] levels;
     private int currentlevelCount = 0;
 
+    private List<CarMove> activeCars = new List<CarMove>();
+    private int parkedCars = 0;
     void Start()
     {
         ShowLevel(0);
@@ -20,7 +23,7 @@ public class LevelManager : MonoBehaviour
         {
             levels[currentlevelCount].SetActive(false);
             currentlevelCount++;
-            levels[currentlevelCount].SetActive(true);
+            ShowLevel(currentlevelCount);
         }
         else
         {
@@ -33,6 +36,22 @@ public class LevelManager : MonoBehaviour
         for (int i = 0; i < levels.Length; i++)
         {
             levels[i].SetActive(i == index);
+        }
+
+        parkedCars = 0;
+        activeCars.Clear();
+        activeCars.AddRange(levels[index].GetComponentsInChildren<CarMove>());
+        Debug.Log("Cars in this level: " + activeCars.Count);
+    }
+    public void CarParked(CarMove car)
+    {
+        parkedCars++;
+        Debug.Log("Parked cars: " + parkedCars + "/" + activeCars.Count);
+
+        if (parkedCars >= activeCars.Count)
+        {
+            Debug.Log("All cars parked! Loading next level...");
+            ShowNextLevel();
         }
     }
 }

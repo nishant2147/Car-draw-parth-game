@@ -13,7 +13,6 @@ public class CarMove : MonoBehaviour
     public GameObject BlastEffectPrefab;
 
     public DrawLine pathDrawer;
-    private bool hasStartedErasing = false;
 
     public LevelManager levelManager;
 
@@ -24,16 +23,8 @@ public class CarMove : MonoBehaviour
             Vector3 targetPosition = pathPoints[targetIndex];
             float distanceToTarget = Vector3.Distance(transform.position, targetPosition);
 
-            // Slow down when near the last point
-            /*float currentSpeed = speed;
-            if (targetIndex == pathPoints.Count - 1 && distanceToTarget < 1.5f)
-            {
-                currentSpeed = Mathf.Lerp(speed, 0.5f, 1 - (distanceToTarget / 1.5f));
-            }*/
-
             transform.position = Vector3.MoveTowards(transform.position, targetPosition, speed * Time.deltaTime);
 
-            // Optional: Rotate the car towards direction
             Vector3 direction = targetPosition - transform.position;
             if (direction != Vector3.zero)
             {
@@ -41,25 +32,39 @@ public class CarMove : MonoBehaviour
                 transform.rotation = Quaternion.Euler(0, 0, angle + 90f);
             }
 
-            if (!hasStartedErasing && Vector3.Distance(transform.position, pathPoints[0]) < 0.5f)
-            {
-                hasStartedErasing = true;
-                //pathDrawer.HideLineRenderer();
-            }
-
             if (Vector3.Distance(transform.position, targetPosition) < 0.5f)
             {
+                EraseLineUpTo(targetIndex);
                 targetIndex++;
                 if (targetIndex >= pathPoints.Count)
                 {
                     isMoving = false;
                     StartCoroutine(ParkPerfectly());
-                    //OnMovementComplete();
-                    // Reached end of path, you can trigger win here!
                 }
             }
         }
     }
+    private void EraseLineUpTo(int index)
+    {
+        if (pathDrawer != null && pathDrawer.lineRenderer != null)
+        {
+            int remainingPoints = pathPoints.Count - index;
+
+            if (remainingPoints > 0)
+            {
+                Vector3[] newPositions = new Vector3[remainingPoints];
+                pathPoints.CopyTo(index, newPositions, 0, remainingPoints);
+
+                pathDrawer.lineRenderer.positionCount = remainingPoints;
+                pathDrawer.lineRenderer.SetPositions(newPositions);
+            }
+            else
+            {
+                pathDrawer.lineRenderer.positionCount = 0;
+            }
+        }
+    }
+
     private IEnumerator ParkPerfectly()
     {
         Vector3 targetPos = pathDrawer.endPoint.position;
@@ -85,53 +90,20 @@ public class CarMove : MonoBehaviour
         transform.position = targetPos;
         transform.rotation = targetRot;
 
-        //pathDrawer.HideLineRenderer();
-
         Debug.Log("Perfect parking complete!");
 
         if (levelManager != null)
         {
-            levelManager.ShowNextLevel();
+            levelManager.CarParked(this);
         }
     }
-
-    /*private void EraseLineBehindCar()
-    {
-        float eraseDistance = 0.5f;
-        Vector3 carPosition = transform.position;
-        bool pointsRemoved = false;
-
-        for (int i = linePoints.Count - 1; i >= 0; i--)
-        {
-            float distance = Vector3.Distance(linePoints[i], carPosition);
-            if (distance < eraseDistance)
-            {
-                linePoints.RemoveAt(i);
-                pointsRemoved = true;
-            }
-        }
-
-        if (pointsRemoved)
-        {
-            pathDrawer.UpdateLineRenderer(linePoints);
-        }
-
-        if (linePoints.Count == 0)
-        {
-            pathDrawer.HideLineRenderer();
-        }
-    }*/
-
-    /*private void OnMovementComplete()
-    {
-        pathDrawer.HideLineRenderer();
-    }*/
     private void OnCollisionEnter2D(Collision2D collision)
     {
         if (collision.collider.CompareTag("Wall"))
         {
             SpawnEffect();
             Destroy(gameObject);
+            Debug.Log("Game Over===!");
         }
 
         if (collision.collider.CompareTag("Car"))
@@ -139,6 +111,7 @@ public class CarMove : MonoBehaviour
             SpawnEffect();
             Destroy(collision.gameObject);
             Destroy(gameObject);
+            Debug.Log("Game Over===!");
         }
     }
     private void SpawnEffect()
@@ -154,7 +127,6 @@ public class CarMove : MonoBehaviour
         pathPoints = new List<Vector3>(points);
         linePoints = new List<Vector3>(points);
         targetIndex = 0;
-        hasStartedErasing = false;
     }
 
     public void StartMoving()
